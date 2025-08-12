@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Torre de Hanoi</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f4f4f4;
+      text-align: center;
+      margin: 0;
+      padding: 0;
+    }
+    h1 {
+      margin: 20px 0;
+    }
+    #controls {
+      margin: 20px 0;
+    }
+    #game {
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      height: 70vh;
+      margin: 20px;
+      gap: 3vw;
+    }
+    .tower {
+      flex: 1;
+      max-width: 200px;
+      height: 100%;
+      background-color: #ddd;
+      position: relative;
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      cursor: pointer;
+    }
+    .tower.selected {
+      background-color: #ccc;
+      box-shadow: inset 0 0 10px #555;
+    }
+    .rod {
+      width: 8px;
+      height: 100%;
+      background: #555;
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: 0;
+    }
+    .disk {
+      position: absolute;
+      border-radius: 6px;
+      background: #3498db;
+      left: 50%;
+      transform: translateX(-50%);
+      transition: bottom 0.3s, width 0.3s;
+    }
+    #info {
+      margin-top: 20px;
+    }
+    button {
+      padding: 6px 14px;
+      font-size: 14px;
+      border: none;
+      background-color: #3498db;
+      color: white;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    button:hover {
+      background-color: #217dbb;
+    }
+    input {
+      padding: 4px;
+      font-size: 14px;
+      width: 60px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Torre de Hanoi</h1>
+  <div id="controls">
+    <label for="numDisks">Número de discos: </label>
+    <input type="number" id="numDisks" value="3" min="1" />
+    <button onclick="startGame()">Iniciar</button>
+    <button onclick="toggleAuto()">Automático: <span id="autoStatus">OFF</span></button>
+  </div>
+  <div id="info">
+    <p>Movimentos mínimos: <span id="minMoves">0</span></p>
+    <p>Movimentos realizados: <span id="currentMoves">0</span></p>
+    <p>Tempo estimado: <span id="estimatedTime">0s</span></p>
+    <p>Tempo real: <span id="realTime">0</span>s</p>
+  </div>
+  <div id="game">
+    <div class="tower" id="tower-0"><div class="rod"></div></div>
+    <div class="tower" id="tower-1"><div class="rod"></div></div>
+    <div class="tower" id="tower-2"><div class="rod"></div></div>
+  </div>
+  <script>
+    const towers = [[], [], []];
+    let moveCounter = 0;
+    let delay = 500;
+    let autoMode = false;
+    let selectedTower = null;
+    let timerInterval = null;
+    let elapsedTime = 0;
+    let gameFinished = false;
+
+    function startTimer() {
+      clearInterval(timerInterval);
+      elapsedTime = 0;
+      document.getElementById("realTime").textContent = elapsedTime;
+      timerInterval = setInterval(() => {
+        elapsedTime++;
+        document.getElementById("realTime").textContent = elapsedTime;
+      }, 1000);
+    }
+
+    function stopTimer() {
+      clearInterval(timerInterval);
+    }
+
+    function createDisks(n) {
+      const baseHeight = document.querySelector("#game").clientHeight;
+      const diskHeight = Math.max(8, baseHeight / (n + 2));
+      const maxWidth = document.querySelector(".tower").clientWidth * 0.9;
+      const minWidth = maxWidth * 0.2;
+
+      const tower = document.getElementById('tower-0');
+      tower.innerHTML = '<div class="rod"></div>';
+      towers[0] = [];
+      for (let i = n; i >= 1; i--) {
+        const disk = document.createElement('div');
+        disk.classList.add('disk');
+        disk.style.height = diskHeight + 'px';
+        const proportion = i / n;
+        disk.style.width = (minWidth + (maxWidth - minWidth) * proportion) + 'px';
+        disk.style.bottom = (n - i) * diskHeight + 'px';
+        disk.style.zIndex = i;
+        disk.dataset.size = i;
+        tower.appendChild(disk);
+        towers[0].push(i);
+      }
+    }
+
+    function clearTowers() {
+      for (let i = 0; i < 3; i++) {
+        towers[i] = [];
+        const tower = document.getElementById(`tower-${i}`);
+        tower.innerHTML = '<div class="rod"></div>';
+        tower.classList.remove("selected");
+      }
+      gameFinished = false;
+    }
+
+    function checkVictory(totalDisks) {
+      if (!gameFinished && towers[2].length === totalDisks) {
+        gameFinished = true;
+        stopTimer();
+        alert(`Parabéns! Você completou em ${elapsedTime} segundos e ${moveCounter} movimentos.`);
+      }
+    }
+
+    async function moveDisk(from, to) {
+      if (gameFinished) return false;
+      if (towers[from].length === 0) return false;
+      if (towers[to].length > 0 && towers[from][towers[from].length - 1] > towers[to][towers[to].length - 1]) {
+        return false;
+      }
+      const fromTower = document.getElementById(`tower-${from}`);
+      const toTower = document.getElementById(`tower-${to}`);
+      const disk = fromTower.querySelector('.disk:last-child');
+      const diskSize = towers[from].pop();
+      towers[to].push(diskSize);
+
+      disk.remove();
+      toTower.appendChild(disk);
+      const diskHeight = parseFloat(disk.style.height);
+      disk.style.bottom = (towers[to].length - 1) * diskHeight + 'px';
+
+      moveCounter++;
+      document.getElementById('currentMoves').textContent = moveCounter;
+      if (autoMode) await new Promise(resolve => setTimeout(resolve, delay));
+
+      checkVictory(parseInt(document.getElementById("numDisks").value));
+      return true;
+    }
+
+    async function hanoi(n, from, to, aux) {
+      if (gameFinished) return;
+      if (n === 1) {
+        await moveDisk(from, to);
+      } else {
+        await hanoi(n - 1, from, aux, to);
+        await moveDisk(from, to);
+        await hanoi(n - 1, aux, to, from);
+      }
+    }
+
+    async function startGame() {
+      const num = parseInt(document.getElementById('numDisks').value);
+      if (isNaN(num) || num < 1) return alert("Digite um número válido de discos.");
+      clearTowers();
+      moveCounter = 0;
+      document.getElementById('currentMoves').textContent = 0;
+      document.getElementById('minMoves').textContent = Math.pow(2, num) - 1;
+      document.getElementById('estimatedTime').textContent = ((Math.pow(2, num) - 1) / 2).toFixed(1) + 's';
+      createDisks(num);
+      startTimer();
+
+      if (autoMode) {
+        await hanoi(num, 0, 2, 1);
+      }
+    }
+
+    function toggleAuto() {
+      autoMode = !autoMode;
+      document.getElementById('autoStatus').textContent = autoMode ? 'ON' : 'OFF';
+      selectedTower = null;
+      document.querySelectorAll(".tower").forEach(t => t.classList.remove("selected"));
+      if (autoMode) {
+        startGame();
+      }
+    }
+
+    document.querySelectorAll(".tower").forEach((towerElem, index) => {
+      towerElem.addEventListener("click", async () => {
+        if (autoMode) return;
+        if (gameFinished) return;
+        if (selectedTower === null) {
+          if (towers[index].length === 0) return;
+          selectedTower = index;
+          towerElem.classList.add("selected");
+        } else {
+          await moveDisk(selectedTower, index);
+          document.getElementById(`tower-${selectedTower}`).classList.remove("selected");
+          selectedTower = null;
+        }
+      });
+    });
+  </script>
+</body>
+</html>
